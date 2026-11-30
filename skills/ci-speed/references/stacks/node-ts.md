@@ -43,6 +43,18 @@ Pick the exact flags from the pinned versions' `--help`; the point is that CI, h
 - **Turn on every rule you can**: enable each category (correctness, suspicious, pedantic, style, …) where the codebase passes or `oxlint --fix` makes it pass; leave off only rules with a stated reason.
 - Rules oxlint lacks (typed rules in some versions, custom/internal ESLint plugins): list them. Keep ESLint running *only those rules* until covered — rule 3.
 
+### The switch, step by step
+
+1. **List what ESLint actually enforces**, not what the config looks like: `npx eslint --print-config <a .tsx file> | jq '.rules'`, keeping only non-`off` entries.
+2. **Migrate**: `npx @oxlint/migrate@<pinned> eslint.config.mjs --js-plugins=false --details`. `--details` lists the rules it couldn't migrate; `--js-plugins=false` keeps those in ESLint instead of emulating them.
+3. **Re-enable categories.** The migration sets `"categories": { "correctness": "off" }` to match ESLint exactly. Turn on `correctness`, `suspicious`, and `perf` for every plugin the app uses (`typescript`, `unicorn`, `oxc`, `react`, `nextjs`, `jsx-a11y`, `import`, `vitest`, `promise` …), then set to `"off"` only the rules with existing hits — each is new coverage to fix later, not a check removed.
+4. **Hand ESLint only the leftovers** with `eslint-plugin-oxlint`: append `...oxlint.buildFromOxlintConfigFile("./.oxlintrc.json")` to `eslint.config.mjs` so ESLint turns off every rule oxlint runs. Confirm with `--print-config` that only the leftovers remain.
+5. **Diff findings on the same commit, both directions.** oxlint's ports can be *stricter* than the ESLint original (e.g. `react/purity` flagging `new Date()` in render where `react-hooks/purity` stayed silent). Don't weaken the rule: add a line-level `// oxlint-disable-next-line <rule> -- pre-existing, found when switching to oxlint; fix in a follow-up` at each existing site (in JSX: `{/* … */}`) and list them in the PR.
+6. **Plant violations.** Write a throwaway file with one violation per rule family (core, TS, React hooks, Next, a11y) and run the old config (`git show origin/<default>:eslint.config.mjs > old.mjs`, `eslint -c old.mjs`) and the new pair on it. Everything the old one reports, the new one must report. ESLint 10 dropped the `unix` formatter — parse the default output.
+7. **Check that each leftover rule can fire.** A rule ESLint keeps may be dormant (e.g. `@next/next/no-location-assign-relative-destination` only fires on references it resolves as globals, so without browser `globals` it catches 1 of 5 forms). Parity with the old config is the bar; a dormant rule is a separate follow-up, not part of the switch.
+8. **Weigh expensive leftovers.** `react-hooks/config` and `react-hooks/gating` run the React Compiler over every file (~1.7 s on a mid-size app) and only validate compiler options and `"use memo if(...)"` directives. If the repo uses neither, turning them off checks nothing less — say so in the PR and let the owner decide.
+9. **Run both linters and report both**, never `oxlint && eslint .` (an oxlint failure would hide ESLint's results): `"lint": "oxlint; o=$?; eslint .; e=$?; exit $((o | e))"`. Existing `eslint-disable` comments for migrated rules are honored by oxlint; set ESLint's `reportUnusedDisableDirectives: "off"` since most now target rules ESLint no longer runs.
+
 ## Format
 
 - oxfmt or Biome as a Prettier-compatible formatter. Side-by-side: run both on the repo and diff outputs; an initial reformat lands as its own commit and goes in `.git-blame-ignore-revs`.

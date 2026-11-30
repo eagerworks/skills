@@ -16,6 +16,8 @@ Phase 3 runs **only when the user asks for a specific plan item** ("do item 2", 
    | eslint `import/no-cycle` | — | ❌ gap → kept via … |
    ```
 
+   For linters, compare in both directions on the same commit: findings the new tool adds (stricter ports — handle with documented line-level exceptions, never by weakening the rule) and planted violations the old tool catches that the new one must also catch. The stack guides have the exact procedure.
+
    For test-runner swaps: same set of test files ran, same pass/fail per file, same count of assertions where the runner reports it. Any gap keeps the old tool for that part, or blocks the swap (rule 3).
 
 5. **Before/after numbers from real runs.**
