@@ -8,12 +8,13 @@ When a new commit lands on a PR branch, the in-progress run for the old commit i
 
 ```yaml
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 ```
 
-- ✅ Cancels only PR runs.
+- ✅ Cancels only PR runs; every default-branch and `merge_group` run gets its own group.
 - ❌ `cancel-in-progress: true` for every event — that cancels default-branch and `merge_group` runs, which must always finish (rule 1, and default-branch runs seed caches and test timings).
+- ❌ A shared group for default-branch pushes with `cancel-in-progress: false` — GitHub keeps only one *pending* run per group and cancels the older pending one when a newer run queues, so rapid pushes still lose runs.
 
 This is a workflow change → it can be a phase 3 item (no account needed).
 
