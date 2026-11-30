@@ -1,0 +1,107 @@
+# CI Speed — Audit Workflow
+
+Phase 1 is read-only with one write: the report. This file is the procedure.
+
+## Allowed vs. forbidden commands
+
+| ✅ Allowed during the audit | ❌ Never during the audit |
+|---|---|
+| `gh run list`, `gh run view`, `gh api` GETs on runs, jobs, logs, branches, rulesets, caches | Any `gh api` call with `-X POST/PUT/PATCH/DELETE`, `gh run rerun`, `gh workflow run`, `gh cache delete` |
+| Reading workflow files, hook config, manifests, lockfiles | Editing them |
+| Running the project's lint / format check / typecheck / test **once**, non-interactively, to time them locally (only if `runCommands` is not `false`) | `bin/setup`, installs, migrations, `db:reset`, deploys, anything with `--force` or `--write` |
+| `git log`, `git diff`, `git ls-files` | `git commit`, `git push`, branch creation |
+
+Local timings are a sanity check only. The report's numbers come from CI runs.
+
+## 1. Identify the repo and the default branch
+
+```bash
+gh repo view --json nameWithOwner,defaultBranchRef --jq '"\(.nameWithOwner) \(.defaultBranchRef.name)"'
+```
+
+## 2. Pull the last N runs (default 150)
+
+```bash
+gh run list --limit 150 \
+  --json databaseId,workflowName,event,headBranch,headSha,status,conclusion,createdAt,startedAt,updatedAt,attempt \
+  > /tmp/ci-speed-runs.json
+```
+
+Split them:
+- **PR feedback** — `event == "pull_request"` (and `pull_request_target` if used).
+- **Default branch** — `event == "push"` on the default branch.
+- **Merge queue** — `event == "merge_group"`.
+
+Report each group separately; the PR group is what the headline budget measures. If fewer than 30 PR runs exist, say so — p95 on a tiny sample is noise.
+
+## 3. Pull jobs and steps for each run
+
+```bash
+for id in $(jq -r '.[].databaseId' /tmp/ci-speed-runs.json); do
+  gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100" --paginate \
+    --jq '.jobs[] | {run_id, run_attempt, name, conclusion, runner_name, labels,
+                     created_at, started_at, completed_at,
+                     steps: [.steps[] | {name, number, started_at, completed_at, conclusion}]}'
+done > /tmp/ci-speed-jobs.ndjson
+```
+
+Use only `status == completed` runs. Keep `run_attempt` — it's a flake signal (step 6).
+
+## 4. Bucket math, per job
+
+| Bucket | Computation |
+|---|---|
+| **Waiting** | `started_at − created_at` (time the job sat queued for a runner) |
+| **Setup** | from `started_at` to the start of the first **project** step — everything before it: `Set up job`, checkout, `setup-node`/`setup-ruby`/`setup-python`/`setup-uv`, cache restore, dependency install |
+| **Running** | from the first project step to `completed_at` (includes post-steps like cache save — call them out if large) |
+
+A **project step** runs the repo's own command (`bun lint`, `bin/rails test`, `pytest`, `npm run build` …). When a step name is ambiguous, read the workflow file to classify it, and list your classification in the report so a human can correct it.
+
+Compute p50 and p95 per job per bucket, and for the whole PR:
+
+- **PR time** = earliest `created_at` among the run's required jobs → latest `completed_at` among them. That's "how long until the PR has its result".
+- Only **required** checks count toward PR time when they're known (branch protection / rulesets). If they're unreadable, use all jobs and mark the requirement ⚪.
+
+```bash
+# p50/p95 helper: pipe a column of seconds in
+sort -n | awk '{a[NR]=$1} END {print "p50", a[int(NR*0.5)+1], "p95", a[int(NR*0.95)+1]}'
+```
+
+## 5. Find the critical path
+
+Read `needs:` in each workflow. A required job that waits on another required job adds the first one's full time to PR time — that's a finding even when each job is within budget (budget: "no required job waits on another").
+
+## 6. Flake and honesty signals
+
+These are not speed findings but they gate the plan — rule 2 says no retries:
+
+- Runs with `attempt > 1` — someone re-ran CI. Count them; list the jobs that failed on attempt 1 and passed later.
+- Same `headSha` with both a failing and a passing run of the same workflow.
+- `continue-on-error: true`, `retry`/`nick-fox/retry`-style actions, `--retries`, `--reruns`, `rspec-retry`, `pytest-rerunfailures`, `jest.retryTimes`, raised `timeout-minutes` in history (`git log -p -- .github/workflows`).
+- Skipped or focused tests: `.skip`, `xit`, `xdescribe`, `.only`, `skip:`/`pending` in specs, `@pytest.mark.skip` without a linked reason.
+
+Every one of these is a plan item to **remove** — after the cause of the flake is found.
+
+## 7. Cache effectiveness
+
+For each `actions/cache` (or `setup-*` built-in cache) step, read the step log of a sample of PR runs:
+
+```bash
+gh run view <run-id> --log --job <job-id> | grep -E 'Cache (restored|not found)'
+```
+
+PR cache hit rate = hits / sampled PR runs. Budget: > 95 %. A low rate almost always means nothing on the default branch writes the key — see `references/setup-and-caching.md`.
+
+## 8. Cost
+
+Billable minutes per run, by runner type:
+
+```bash
+gh api "repos/{owner}/{repo}/actions/runs/<id>/timing" --jq '.billable'
+```
+
+If unreadable (private-repo billing scope), compute from job durations × runner multiplier and say it's an estimate. Monthly cost = average minutes per run × runs per month × the published per-minute rate for that runner — cite the rate and date you used. Never invent a price.
+
+## 9. Write the report
+
+Format: `references/output-format.md`. Print it in full in chat, then save the identical text to `docs/ci-speed-audit.md` (or `reportPath`). Create `docs/` if missing. Don't commit.

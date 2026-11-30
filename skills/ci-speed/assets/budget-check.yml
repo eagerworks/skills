@@ -1,0 +1,30 @@
+# Fail a job that exceeds its time budget, so a fast job stays fast.
+# Add the first step right after checkout and the last step at the end of the job.
+# Only add this once the job is under budget at p95 on real runs.
+# This is NOT a timeout: it never widens anything, it fails early on regression.
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10          # coarse safety net for hung jobs (~10x budget), not the budget
+    env:
+      BUDGET_SECONDS: 35         # from .eagerworks/ci-speed.json → budgets.slowestJob
+    steps:
+      - name: Budget start
+        run: echo "BUDGET_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+      # … setup and project steps …
+
+      - name: Budget check
+        if: always()
+        run: |
+          elapsed=$(( $(date +%s) - BUDGET_START ))
+          echo "elapsed ${elapsed}s, budget ${BUDGET_SECONDS}s"
+          if [ "$elapsed" -gt "$BUDGET_SECONDS" ]; then
+            echo "::error::job took ${elapsed}s, over its ${BUDGET_SECONDS}s budget — find the regression, don't raise the budget"
+            exit 1
+          fi
+
+# Note: "Set up job" time (before the first step) isn't counted here; waiting and
+# runner startup are measured by the ci-speed audit from the jobs API instead.
