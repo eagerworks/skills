@@ -41,7 +41,7 @@ Never start phase 3 on your own, never bundle two plan items into one PR, and ne
 
 A monorepo can hold several — audit each package's jobs and the root's orchestration.
 
-**2. Inventory the CI** — read in full: every `.github/workflows/*.yml` (triggers, `concurrency`, `runs-on`, `needs`, matrix, caches, services), required checks and merge queue (`gh api repos/{owner}/{repo}/branches/{default}/protection`, ⚪ if unreadable), local hooks (`hk.pkl`, `lefthook.yml`, `.husky/`, `.pre-commit-config.yaml`), and the lint/format/typecheck/test/build commands they run.
+**2. Inventory the CI** — read in full, **from the default branch** (`git show origin/<default>:.github/workflows/…`, not the working tree, which may be a stale branch): every workflow (triggers, `concurrency`, `runs-on`, `needs`, matrix, caches, services), required checks from **both rulesets and classic branch protection** (`references/audit-workflow.md` step 1b, ⚪ if both are unreadable), merge queue, local hooks (`hk.pkl`, `lefthook.yml`, `.husky/`, `.pre-commit-config.yaml`), and the lint/format/typecheck/test/build commands they run.
 
 **3. Pull run history** with `gh` — the exact commands, pagination, and bucket math are in `references/audit-workflow.md`. If `gh` isn't authenticated or the repo isn't on GitHub Actions, say so and mark every timing ⚪ — never estimate a number you didn't measure.
 
@@ -99,4 +99,6 @@ Each stack guide names fast default tools (e.g. bun, oxlint, `tsgo`, ruff, uv, `
 
 7. **One item, one PR, real numbers.** Before/after come from real CI runs of the base and the PR branch — not from a local stopwatch and not from one lucky run.
 
-8. **Print the whole report in chat, then save the identical text** to `docs/ci-speed-audit.md`. End with total CI time and cost, before and projected after.
+8. **Within budget is a valid result.** If PR time already meets the headline budget, say so first; the plan then only tightens bucket budgets and fixes honesty findings. Never recommend a fix for a bucket that's already within budget (e.g. no runner vendor when waiting is 2 s).
+
+9. **Print the whole report in chat, then save the identical text** to `docs/ci-speed-audit.md`. End with total CI time and cost, before and projected after.

@@ -28,7 +28,7 @@ Measure first: waiting p50/p95 by `labels`/`runner_name` from the jobs API.
 | Third-party runners (e.g. Blacksmith) | Faster CPUs, warm pools, co-located caches; usually priced below GitHub per minute | Account, GitHub App install, billing |
 | Self-hosted | Lowest marginal cost, highest ops cost | Infra + maintenance |
 
-The default recommendation is to **move every job to a warm third-party runner pool such as Blacksmith** when waiting or CPU dominates — but only as a list item with expected monthly cost:
+When waiting is already within budget and jobs aren't CPU-bound, don't recommend a runner change. Otherwise the default recommendation is to **move every job to a warm third-party runner pool such as Blacksmith** when waiting or CPU dominates — but only as a list item with expected monthly cost:
 
 ```
 expected monthly cost = avg billable minutes per run × runs per month × vendor per-minute rate (cite rate + date)

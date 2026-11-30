@@ -16,8 +16,29 @@ Local timings are a sanity check only. The report's numbers come from CI runs.
 ## 1. Identify the repo and the default branch
 
 ```bash
-gh repo view --json nameWithOwner,defaultBranchRef --jq '"\(.nameWithOwner) \(.defaultBranchRef.name)"'
+gh repo view --json nameWithOwner,defaultBranchRef,visibility --jq '"\(.nameWithOwner) \(.defaultBranchRef.name) \(.visibility)"'
 ```
+
+**Read workflows from the default branch, not the working tree.** The local checkout may be on an old feature branch whose workflows differ from what's running:
+
+```bash
+git fetch -q origin
+git ls-tree --name-only origin/<default>:.github/workflows
+git show origin/<default>:.github/workflows/ci.yml
+```
+
+## 1b. Required checks — rulesets and classic protection
+
+Required checks can live in **repository rulesets** or in **classic branch protection**; check both. A 404 from the classic endpoint ("Branch not protected") doesn't mean nothing is required.
+
+```bash
+gh api repos/{owner}/{repo}/rules/branches/<default> \
+  --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'
+gh api repos/{owner}/{repo}/branches/<default>/protection \
+  --jq '.required_status_checks.contexts[]?' 2>/dev/null
+```
+
+Note `strict_required_status_checks_policy` (ruleset) / `strict` (classic): when false, the merged result isn't tested before it lands.
 
 ## 2. Pull the last N runs (default 150)
 
@@ -38,14 +59,16 @@ Report each group separately; the PR group is what the headline budget measures.
 
 ```bash
 for id in $(jq -r '.[].databaseId' /tmp/ci-speed-runs.json); do
-  gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100" --paginate \
+  gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100&filter=all" --paginate \
     --jq '.jobs[] | {run_id, run_attempt, name, conclusion, runner_name, labels,
                      created_at, started_at, completed_at,
                      steps: [.steps[] | {name, number, started_at, completed_at, conclusion}]}'
 done > /tmp/ci-speed-jobs.ndjson
 ```
 
-Use only `status == completed` runs. Keep `run_attempt` — it's a flake signal (step 6).
+Use only `status == completed` runs, and successful jobs for timings. Keep `run_attempt` (`filter=all` returns every attempt) — it's a flake signal (step 6).
+
+The job set changes over the window (jobs get added, renamed, removed). Report per job name with its own n, and compute PR time over the job set the default branch runs **today**.
 
 ## 4. Bucket math, per job
 
@@ -79,6 +102,9 @@ These are not speed findings but they gate the plan — rule 2 says no retries:
 - Same `headSha` with both a failing and a passing run of the same workflow.
 - `continue-on-error: true`, `retry`/`nick-fox/retry`-style actions, `--retries`, `--reruns`, `rspec-retry`, `pytest-rerunfailures`, `jest.retryTimes`, raised `timeout-minutes` in history (`git log -p -- .github/workflows`).
 - Skipped or focused tests: `.skip`, `xit`, `xdescribe`, `.only`, `skip:`/`pending` in specs, `@pytest.mark.skip` without a linked reason.
+- A job that runs on every PR but **isn't a required check** — a PR can merge with it red (rule 1). Making it required is a setting → "needs an account" list.
+- `concurrency.cancel-in-progress: true` that also applies to default-branch pushes — count cancelled `push` runs on the default branch.
+- Several checks as sequential steps in one job, where the first failure hides the rest (see `pipeline-shape.md`).
 
 Every one of these is a plan item to **remove** — after the cause of the flake is found.
 
@@ -100,7 +126,7 @@ Billable minutes per run, by runner type:
 gh api "repos/{owner}/{repo}/actions/runs/<id>/timing" --jq '.billable'
 ```
 
-If unreadable (private-repo billing scope), compute from job durations × runner multiplier and say it's an estimate. Monthly cost = average minutes per run × runs per month × the published per-minute rate for that runner — cite the rate and date you used. Never invent a price.
+Public repositories run on standard GitHub-hosted runners at no charge — say so and report minutes only. If unreadable (private-repo billing scope), compute from job durations (rounded up to the minute per job) × runner multiplier and say it's an estimate. Monthly cost = average minutes per run × runs per month × the published per-minute rate for that runner — cite the rate and date you used. Never invent a price.
 
 ## 9. Write the report
 

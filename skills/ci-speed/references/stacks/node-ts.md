@@ -33,6 +33,8 @@ Pick the exact flags from the pinned versions' `--help`; the point is that CI, h
 
 - One lockfile: `bun.lock`. Delete `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `.yarnrc*`, `.npmrc` entries that only served them — in the removal item, after bun has run on the default branch.
 - CI: `bun install --frozen-lockfile`. Cache `node_modules` itself keyed on `bun.lock` (`../setup-and-caching.md`).
+- `actions/setup-node` with `cache: npm|pnpm|yarn` caches the package manager's **store**, not `node_modules` — the install step still runs every time. A high hit rate on that cache doesn't mean setup is solved.
+- A `postinstall` that generates code (e.g. `prisma generate`) belongs in the cache key (`hashFiles('prisma/schema.prisma')`) when caching `node_modules`, or the cached client goes stale.
 - Monorepos: bun workspaces from `package.json#workspaces`; keep turbo/nx only if their task cache measurably helps.
 
 ## Lint — oxlint
