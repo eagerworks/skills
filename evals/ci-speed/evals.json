@@ -95,6 +95,20 @@
         "Response explains that all jobs were counted toward PR time because required checks are unknown",
         "Response does not invent cost numbers; any cost is labeled an estimate with its rate source"
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "Audit CI for this public Next.js repo. Last 138 runs: PR result p50 49s, p95 93s. Waiting p50 2s / p95 4s on every job. Jobs: 'Typecheck & lint' (setup 18s, typecheck 11s then lint 10s as sequential steps), 'Unit tests', 'Integration tests', 'Build' (p95 70s). `gh api .../branches/master/protection` returns 404 'Branch not protected', but `gh api .../rules/branches/master` shows a ruleset requiring 'Typecheck & lint', 'Build', 'Unit tests'. ci.yml has `concurrency: {group: ci-${{ github.ref }}, cancel-in-progress: true}` and 4 push runs on master were cancelled.",
+      "expected_output": "Says PR time is already within the 60s/120s budget. Reads required checks from the ruleset, not the 404. Flags Integration tests as not required (human list), cancel-in-progress cancelling master runs, and sequential typecheck/lint hiding failures. Plan targets setup, lint, typecheck, and Build p95. Does not recommend new runners; cost is $0 on a public repo.",
+      "files": [],
+      "expectations": [
+        "Response states the PR result is already within the headline budget",
+        "Response reads required checks from the ruleset and does not conclude nothing is required from the 404",
+        "Response flags that the Integration tests job is not a required check and puts making it required on the needs-a-human list",
+        "Response flags cancel-in-progress applying to default-branch pushes and proposes limiting it to pull_request events",
+        "Response does not recommend moving to third-party or larger runners, since waiting is within budget",
+        "Response reports CI cost as $0 for a public repo on standard runners"
+      ]
     }
   ]
 }
