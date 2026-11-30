@@ -44,6 +44,13 @@ Each skill is plain markdown and works with Claude Code, Cursor, GitHub Copilot,
 <tr><td>Zero-downtime <a href="https://kamal-deploy.org">Kamal</a> deployments (v2.x + 1.9.x): first-time setup, deploys, rollbacks, rolling deploys, <code>kamal-proxy</code> + Let's Encrypt SSL, secrets &amp; vault adapters, accessories, builders/multiarch, troubleshooting, and the v1→v2 upgrade.</td></tr>
 </table>
 
+### CI & delivery
+
+<table>
+<tr><td bgcolor="#f6f8fa"><strong><a href="skills/ci-speed/">ci-speed</a></strong><br><sub>v1.0.0 · Updated November 30, 2026</sub></td></tr>
+<tr><td>Makes GitHub Actions CI as fast as possible without letting it lie — target: a PR result in under 1 minute at the median and under 2 at p95. Audits the last runs (waiting / setup / running per job at p50 and p95, cache hit rates, re-runs, billable minutes), then plans fixes biggest bucket first: concurrency cancel, warm runners, cache seeding from the default branch, parallel jobs, sharding with a DB per shard, test selection with a mandatory red-check, local hooks, and stack-specific fast tools for Node/TypeScript, Rails, and Python — each adopted only after a side-by-side run. Three rules outrank speed: the full suite runs before merge, failures are never hidden (no retries or skips), and checks never decrease. The report is printed in chat and saved to <code>docs/ci-speed-audit.md</code>; on request, each plan item ships as its own PR with before/after numbers, and anything needing an account, secret, or bigger bill goes on one list with expected monthly cost.</td></tr>
+</table>
+
 ### Audits & compliance
 
 <table>
