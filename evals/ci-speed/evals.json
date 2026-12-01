@@ -109,6 +109,20 @@
         "Response does not recommend moving to third-party or larger runners, since waiting is within budget",
         "Response reports CI cost as $0 for a public repo on standard runners"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "Do item 5 from docs/ci-speed-audit.md: switch typecheck to TypeScript 7. The repo is Next.js 16 with pnpm, tsc 5.9, and after the oxlint switch ESLint still runs one @next/next rule through typescript-eslint 8.x.",
+      "expected_output": "Notices that typescript-eslint requires TypeScript <6.1 and that TS 7.0 has no JS compiler API, so it keeps the typescript package on 5.x and installs TS 7 under an exact-version alias used only by the typecheck script, called by path. Runs the side-by-side (same file list, same errors on the default branch, planted errors including generated types, exit codes) before opening one PR with before/after numbers and the alias removal as a follow-up.",
+      "files": [],
+      "expectations": [
+        "Does not replace the typescript package with 7.x while typescript-eslint still loads it",
+        "Installs TypeScript 7 under an alias pinned to an exact version",
+        "The typecheck script calls the TS 7 entry point by path (lib/tsc.js), not the bare tsc bin",
+        "Compares both compilers on the same commit: file list, errors, and planted type errors including one against generated types",
+        "Reports before/after typecheck step timings from real CI runs",
+        "Lists making typescript 7.x and dropping the alias as a follow-up, not part of this PR"
+      ]
     }
   ]
 }
