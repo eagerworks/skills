@@ -81,7 +81,7 @@ Copyable assets in `assets/`: `ci-speed-audit.md` (report template), `ci-speed.e
 
 ## Tool Defaults Are Proven, Not Assumed
 
-Each stack guide names fast default tools (e.g. bun, oxlint, `tsgo`, ruff, uv, `parallel_tests`). A default is adopted only after the old and new tool run **side by side** on the same commit and everything the new one misses is listed. A measured reason — a rule it can't check, a slower result on this repo — keeps the old tool, and the report says so. If a tool only exists as a canary or preview, pin that exact version, never a floating tag.
+Each stack guide names fast default tools (e.g. bun, oxlint, TypeScript 7, ruff, uv, `parallel_tests`). A default is adopted only after the old and new tool run **side by side** on the same commit and everything the new one misses is listed. A measured reason — a rule it can't check, a slower result on this repo — keeps the old tool, and the report says so. If a tool only exists as a canary or preview, pin that exact version, never a floating tag.
 
 ## Critical Gotchas
 

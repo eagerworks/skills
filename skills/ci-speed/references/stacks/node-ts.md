@@ -7,11 +7,11 @@ Default toolset, each adopted only after a side-by-side run (`../execution.md`):
 | Install & scripts | **bun** (`bun install`, `bun run`) | npm, yarn, pnpm | setup < 15 s |
 | Lint | **oxlint** via `bun lint` | ESLint | < 1 s |
 | Format | **oxfmt** (or Biome) via `bun fmt` | Prettier | < 1 s |
-| Typecheck | **TypeScript 7 native compiler (`tsgo`)** via `bun check` | `tsc` | < 5 s |
+| Typecheck | **TypeScript 7** (native compiler; aliased beside 5.x while typescript-eslint needs it) via `bun check` | `tsc` 5.x | < 5 s |
 | Tests | **`bun test`** | Jest, Vitest runner | < 30 s per shard |
 | Hooks | **hk** | husky + lint-staged | < 9 s |
 
-If a tool you need only exists as a canary/preview/nightly, pin that **exact** version (`"@typescript/native-preview": "7.0.0-dev.20261101.1"`-style), never `@next`/`@latest`/`@canary`.
+If a tool you need only exists as a canary/preview/nightly, pin that **exact** version (`"some-tool": "2.0.0-canary.20261101.1"`-style), never `@next`/`@latest`/`@canary`.
 
 ## package.json scripts
 
@@ -20,7 +20,7 @@ If a tool you need only exists as a canary/preview/nightly, pin that **exact** v
   "scripts": {
     "lint": "oxlint",
     "fmt": "oxfmt",
-    "check": "tsgo --noEmit",
+    "check": "tsc --noEmit",
     "test": "bun test",
     "ci:checks": "bun lint && bun fmt --check && bun check"
   }
@@ -59,10 +59,46 @@ Pick the exact flags from the pinned versions' `--help`; the point is that CI, h
 
 - oxfmt or Biome as a Prettier-compatible formatter. Side-by-side: run both on the repo and diff outputs; an initial reformat lands as its own commit and goes in `.git-blame-ignore-revs`.
 
-## Typecheck — TypeScript 7 / tsgo
+## Typecheck — TypeScript 7
 
-- `tsgo --noEmit` with the existing `tsconfig.json`. Side-by-side: both compilers on the same commit must report the same errors (introduce a type error to confirm both catch it).
-- Project references / `incremental` with `.tsbuildinfo` cached from the default branch.
+TypeScript 7 is the native (Go) compiler, published as the stable `typescript@7.x` package (previously the `tsgo` binary from `@typescript/native-preview`). It runs `tsc --noEmit` with the existing `tsconfig.json`, several times faster.
+
+**First check what else loads `typescript`.** TS 7.0 ships no JavaScript compiler API, so tools that `require("typescript")` can't run on it:
+
+| Consumer | On TS 7 |
+|---|---|
+| typescript-eslint parser (any ESLint config that lints `.ts`, incl. `eslint-config-next`) | ❌ peer range `<6.1.0`, waits on TS 7.1's API |
+| ts-jest, ts-morph, other compiler-API tools | ❌ usually |
+| Next.js 16.3+ `next build` type check | ✅ runs TS 7 as a CLI |
+| Prisma, Vitest, tsx, esbuild/swc-based tools | ✅ no compiler-API use |
+
+- **Nothing blocks** → make `typescript` itself 7.x; keep the script `tsc --noEmit`.
+- **Something blocks** (most often typescript-eslint while ESLint still lints TS) → keep `typescript` on 5.x for those tools and editors, add TS 7 under an alias used only by the typecheck script:
+
+  ```bash
+  pnpm add -D -E typescript-7@npm:typescript@7.0.2   # exact version
+  ```
+
+  ```json
+  { "scripts": { "check": "node node_modules/typescript-7/lib/tsc.js --noEmit" } }
+  ```
+
+  - ✅ Call the entry point by path. Both packages ship a `tsc` bin, so `node_modules/.bin/tsc` may point at either one.
+  - ❌ `"check": "tsc --noEmit"` with the alias installed: which compiler runs depends on bin linking.
+  - ❌ `node node_modules/typescript-7/bin/tsc`: TS 7's bin is an extensionless ESM wrapper Node won't run directly; `lib/tsc.js` is the real entry point.
+  - Tell the user it's temporary: when the blocker supports TS 7 (or is removed, e.g. ESLint dropped after an oxlint switch), `typescript` becomes 7.x and the alias goes, as a follow-up item.
+
+**Side-by-side, same commit, both compilers:**
+
+1. Same program: `--listFilesOnly` (outside `node_modules`) gives identical lists.
+2. Same errors on the default branch (usually 0 and 0).
+3. Planted errors: a throwaway file with one error per family (assignability, missing property, implicit any, strict null, wrong argument type/count, unresolved import, JSX prop type and missing prop, unused `@ts-expect-error`, missing return, async return type) plus one each against generated types the repo relies on (Prisma client, zod schemas, GraphQL codegen). Compare `--pretty false` output by file, position and `TS` code; they must match exactly.
+4. Exit code 1 on an error, 0 on a clean tree, through the actual script.
+5. A `.tsbuildinfo` written by the other compiler must not hide an error (run the old one, plant an error, run the new one).
+
+Any difference keeps the old compiler for typecheck (rule 3). If `next build` still type-checks with 5.x, say so in the PR: the old compiler keeps checking every PR as a second pass.
+
+- Project references / `incremental` with `.tsbuildinfo` cached from the default branch only if TS 7 alone is still over budget. Measured on a ~400-file Next app: 3–5 s in CI including pnpm startup, so the cache wasn't worth its staleness risk.
 
 ## Tests — bun test
 

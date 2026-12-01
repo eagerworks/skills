@@ -48,7 +48,7 @@ Lint rules and required checks only stay or grow. Concretely:
 | Slowest required job | < 35 s | With setup < 15 s, leaves ~20 s of actual work per job; parallel jobs, not one long one |
 | Lint | < 1 s | Native linters (oxlint, ruff) lint large repos in well under a second |
 | Format | < 1 s | Same for native formatters, checking not writing |
-| Typecheck | < 5 s | Native compiler (`tsgo`) or incremental cache |
+| Typecheck | < 5 s | Native compiler (TypeScript 7) or incremental cache |
 | Test shard | < 30 s | Shards are cheap once each has its own DB; add shards, not time |
 | Local hooks | < 9 s | Above ~10 s people and agents bypass hooks |
 

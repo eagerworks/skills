@@ -12,7 +12,7 @@ Default target: a PR gets its result in **under 1 minute at the median and under
 - Fix guides: concurrency cancel on PR branches, warm runners, toolchain images, cache seeding from the default branch so PR caches hit > 95 %, blobless clone, parallel jobs with no required job waiting on another, one job that reports every small failure, merge queue
 - Sharding (cores before shards, a throwaway DB per shard, balance from default-branch timings, prove every file ran) and diff-based test selection with a mandatory red-check
 - Test hygiene: isolation, random order, and a two-week evidence log that separates caught regressions from change detectors — deletion is always a human's call, and tests for authorization, privacy, migrations, or concurrency are never proposed for deletion
-- Stack guides with fast default tools — bun, oxlint, oxfmt, `tsgo`, `bun test` for Node/TS; bootsnap, parallel tests and per-worker DBs for Rails; uv, ruff, pytest-xdist for Python — each adopted only after a side-by-side run shows parity
+- Stack guides with fast default tools — bun, oxlint, oxfmt, TypeScript 7, `bun test` for Node/TS; bootsnap, parallel tests and per-worker DBs for Rails; uv, ruff, pytest-xdist for Python — each adopted only after a side-by-side run shows parity
 - One list of everything that needs an account, a secret, or a bigger bill, with expected monthly cost, and total CI time and cost before and projected after
 
 ## How it writes
