@@ -9,7 +9,7 @@ Default toolset, each adopted only after a side-by-side run (`../execution.md`):
 | Format | **oxfmt** (or Biome) via `bun fmt` | Prettier | < 1 s |
 | Typecheck | **TypeScript 7** (native compiler; aliased beside 5.x while typescript-eslint needs it) via `bun check` | `tsc` 5.x | < 5 s |
 | Tests | **`bun test`** | Jest, Vitest runner | < 30 s per shard |
-| Hooks | **hk** | husky + lint-staged | < 9 s |
+| Hooks | **hk** (repo uses mise) or **lefthook** (pinned npm devDependency) — `../local-hooks.md` | husky + lint-staged | < 9 s |
 
 If a tool you need only exists as a canary/preview/nightly, pin that **exact** version (`"some-tool": "2.0.0-canary.20261101.1"`-style), never `@next`/`@latest`/`@canary`.
 
@@ -35,6 +35,7 @@ Pick the exact flags from the pinned versions' `--help`; the point is that CI, h
 
 - One lockfile: `bun.lock`. Delete `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `.yarnrc*`, `.npmrc` entries that only served them — in the removal item, after bun has run on the default branch.
 - CI: `bun install --frozen-lockfile`. Cache `node_modules` itself keyed on `bun.lock` (`../setup-and-caching.md`).
+- bun runs dependency lifecycle scripts only for its built-in allowlist and `package.json#trustedDependencies` (the root package's own `postinstall` still runs). List every dependency postinstall the repo relies on (`lefthook` hook install, `sharp`/`esbuild` binaries, Prisma engines …), confirm each ran under bun (`bun pm untrusted` lists the blocked ones), and diff the generated outputs against the old package manager in the side-by-side; a missing one fails quietly.
 - `actions/setup-node` with `cache: npm|pnpm|yarn` caches the package manager's **store**, not `node_modules` — the install step still runs every time. A high hit rate on that cache doesn't mean setup is solved.
 - A `postinstall` that generates code (e.g. `prisma generate`) belongs in the cache key (`hashFiles('prisma/schema.prisma')`) when caching `node_modules`, or the cached client goes stale.
 - Monorepos: bun workspaces from `package.json#workspaces`; keep turbo/nx only if their task cache measurably helps.
