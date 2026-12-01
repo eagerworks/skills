@@ -22,10 +22,12 @@ If a tool you need only exists as a canary/preview/nightly, pin that **exact** v
     "fmt": "oxfmt",
     "check": "tsc --noEmit",
     "test": "bun test",
-    "ci:checks": "bun lint && bun fmt --check && bun check"
+    "ci:checks": "bun lint; l=$?; bun fmt --check; f=$?; bun check; c=$?; exit $((l | f | c))"
   }
 }
 ```
+
+`ci:checks` runs every check and fails if any failed. ❌ `bun lint && bun fmt --check && bun check` stops at the first failure and hides the rest (`../pipeline-shape.md`).
 
 Pick the exact flags from the pinned versions' `--help`; the point is that CI, hooks, and docs all call these script names.
 
