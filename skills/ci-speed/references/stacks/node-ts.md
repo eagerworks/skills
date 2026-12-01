@@ -102,6 +102,17 @@ Any difference keeps the old compiler for typecheck (rule 3). If `next build` st
 
 - Project references / `incremental` with `.tsbuildinfo` cached from the default branch only if TS 7 alone is still over budget. Measured on a ~400-file Next app: 3–5 s in CI including pnpm startup, so the cache wasn't worth its staleness risk.
 
+## Build — Next.js
+
+- Cache `.next/cache` restore-everywhere / save-on-default-branch (`../setup-and-caching.md` → "Build and compiler caches"). Read the build log per run: `⚠ No build cache found` and `✓ Compiled successfully in <t>` give the cache state and the compile time directly.
+- **Before adding a restore key without the lockfile hash, prove Turbopack invalidates on dependency changes**, on the repo's own commit:
+  1. Clean `next build`, copy `.next/cache` aside.
+  2. Bump a bundled dependency whose version string lands in the output (`@supabase/supabase-js` embeds it; `grep -rlF <version> .next/static/chunks .next/server/chunks`). Restore the saved cache, build. The cache must be used (compile far below cold) and the output must contain only the new version.
+  3. Change the `next` version, restore the saved cache, build. It must succeed (Turbopack discards a cache from another Next version; compile time back to cold).
+  
+  ❌ Don't diff two builds' outputs to prove equivalence: clean builds of the same commit aren't byte-identical (build ID, client reference manifests, chunk names).
+- `next build` runs its own type check (with the `typescript` package). It also covers `.next/types` (typed routes), which a `tsc --noEmit` job without `.next` doesn't see. Turning it off (`typescript.ignoreBuildErrors`) checks less (rule 3); it stays unless the typecheck job generates those types first (`next typegen`) and the side-by-side shows the same errors.
+
 ## Tests — bun test
 
 - **Test files keep their `vitest` imports** (`import { describe, it, expect, vi } from "vitest"`); bun's runner provides the compatible API, so files don't churn and can be run by either runner during the side-by-side. Note any `vi.*` API the pinned bun lacks.

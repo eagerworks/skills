@@ -118,6 +118,18 @@ gh run view <run-id> --log --job <job-id> | grep -E 'Cache (restored|not found)'
 
 PR cache hit rate = hits / sampled PR runs. Budget: > 95 %. A low rate almost always means nothing on the default branch writes the key — see `references/setup-and-caching.md`.
 
+Count three states, not two: **exact** (restored key = requested key), **prefix** (restored via `restore-keys`), **miss**. For a build or compiler cache, tabulate the step's duration per state. A wide p50/p95 gap in a build step is usually this split, not the build itself (measured on a Next.js app: exact 8 s, prefix 13 s, miss 40 s). Note what the misses have in common (e.g. every one changed the lockfile).
+
+Also read the repo's cache budget:
+
+```bash
+gh api repos/{owner}/{repo}/actions/cache/usage      # active_caches_size_in_bytes vs the 10 GB limit
+gh api "repos/{owner}/{repo}/actions/caches?per_page=100" \
+  --jq '.actions_caches | group_by(.key|split("-")[0]) | map({prefix: .[0].key|split("-")[0], n: length, mb: ((map(.size_in_bytes)|add)/1e6|floor)})'
+```
+
+Near the limit, GitHub evicts least-recently-used entries, default-branch caches included, and PRs start missing. Many entries under one prefix mean PR runs are saving their own copies.
+
 ## 8. Cost
 
 Billable minutes per run, by runner type:
