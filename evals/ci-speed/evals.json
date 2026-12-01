@@ -139,6 +139,21 @@
         "Does not disable next build type checking to save time",
         "Measures a lockfile-change run separately and lists the default-branch save as unverifiable until merge"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "Do item 7 from docs/ci-speed-audit.md: add hk hooks. The repo is Next.js + pnpm with no mise config, oxlint + ESLint for lint, no formatter, and CI runs `pnpm typecheck` and `pnpm lint` as separate steps. You are working in a git worktree of my checkout.",
+      "expected_output": "Notes that hk is not on npm and the repo has no mise, so picks lefthook pinned in devDependencies and says why in the PR. Adds it with CI=1 and tests in a separate clone (not a worktree of the user checkout) against a local bare remote. pre-commit fixes staged files with both linters and re-stages; pre-push runs pnpm typecheck and pnpm lint, the same commands as CI. No formatter added. Times both hooks against the 9 s budget and lists the scenario table.",
+      "files": [],
+      "expectations": [
+        "Does not pick a hook tool that teammates must install outside the package manager without saying so; chooses lefthook (npm) here and explains why in the PR",
+        "Does not install or test hooks in a worktree that shares the user checkout .git; uses a separate clone and sets CI=1 when adding the package",
+        "pre-push runs the same commands as the CI checks job",
+        "pre-commit runs on staged files only and re-stages fixes",
+        "Does not add a formatter or reformat the repo as part of this item",
+        "Reports pre-commit and pre-push timings against the 9 s budget",
+        "Tests a blocked commit, a partly staged file, and a blocked push, and does not document --no-verify as a workaround"
+      ]
     }
   ]
 }
