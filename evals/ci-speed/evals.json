@@ -123,6 +123,22 @@
         "Reports before/after typecheck step timings from real CI runs",
         "Lists making typescript 7.x and dropping the alias as a follow-up, not part of this PR"
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "Our Next.js build step is 10s at the median but 36s at p95. The Build job caches .next/cache with key nextjs-${{ runner.os }}-${{ hashFiles(\"pnpm-lock.yaml\") }}-${{ hashFiles(\"src/**\") }} and one restore key with the lockfile hash, saved on every run. Find out why and fix it.",
+      "expected_output": "Splits build durations by cache state (exact / prefix / miss) from the Build logs and finds the slow tail is cache misses on lockfile changes plus stale prefix restores. Reads the repo cache usage and notices PR pushes each save a large entry. Proposes restore on every run, save only on default-branch pushes with a sha-suffixed key, and a lockfile-free fallback restore key, after proving locally that Turbopack picks up a dependency bump from an old cache and discards a cache from another Next version. One PR, measured with a normal run set and a lockfile-change run, master save listed as a post-merge manual check.",
+      "files": [],
+      "expectations": [
+        "Tabulates pnpm build duration per cache state (exact, restore-key prefix, miss) instead of treating the build as uniformly slow",
+        "Identifies what the misses have in common (lockfile changes)",
+        "Checks repo cache usage against the 10 GB limit",
+        "Saves the build cache only from default-branch pushes and restores it on PRs",
+        "Adds a restore key without the lockfile hash only after a local test shows a dependency bump is picked up from an old cache",
+        "Does not prove equivalence by diffing two build outputs byte for byte",
+        "Does not disable next build type checking to save time",
+        "Measures a lockfile-change run separately and lists the default-branch save as unverifiable until merge"
+      ]
     }
   ]
 }
