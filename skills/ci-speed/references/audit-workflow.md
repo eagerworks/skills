@@ -105,6 +105,13 @@ These are not speed findings but they gate the plan — rule 2 says no retries:
 - A job that runs on every PR but **isn't a required check** — a PR can merge with it red (rule 1). Making it required is a setting → "needs an account" list.
 - `concurrency.cancel-in-progress: true` that also applies to default-branch pushes — count cancelled `push` runs on the default branch.
 - Several checks as sequential steps in one job, where the first failure hides the rest (see `pipeline-shape.md`).
+- **A green job whose log reports failures.** Read the test step log of a sample of *successful* test jobs, default-branch runs included, and look for the runner's failure summary:
+
+  ```bash
+  gh run view --job <job-id> --log | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests? .*failed|[0-9]+ failed|FAIL|failures?:'
+  ```
+
+  Strip ANSI colors first, or the grep misses. Any hit is a 🔴 honesty finding that goes first in the plan: every other number in the report assumes a red test makes a red job. Find when it started (the first run with failures in a green job) and how many tests fail on every run vs some runs. Measured on a Next.js app: the integration job had been green for 3 weeks with 3 tests failing every run, because a dependency's exit hook replaced the runner's exit code with 0.
 
 Every one of these is a plan item to **remove** — after the cause of the flake is found.
 

@@ -89,7 +89,7 @@ Each stack guide names fast default tools (e.g. bun, oxlint, TypeScript 7, ruff,
 
 2. **Fix the biggest bucket first.** If waiting is 70 % of PR time, a faster linter is item 9, not item 1.
 
-3. **Never make CI greener by checking less.** ❌ `retry: 3`, `continue-on-error: true`, `timeout-minutes` raised, `.skip`, `xit`, `@pytest.mark.skip`, removing a job from required checks. ✅ Find the flake's cause; quarantine is not a fix.
+3. **Never make CI greener by checking less.** ❌ `retry: 3`, `continue-on-error: true`, `timeout-minutes` raised, `.skip`, `xit`, `@pytest.mark.skip`, removing a job from required checks. ✅ Find the flake's cause; quarantine is not a fix. A green test job can still be hiding failures: read the logs of successful runs, and prove a planted failure exits non-zero (`references/test-hygiene.md` → "The test job must fail when a test fails").
 
 4. **Selection must be proven to fail.** A diff-based test selection ships only with a list of inputs that rerun everything and a deliberate red-check: hide a real breaking change from selection on purpose and confirm CI goes red. `references/sharding-and-selection.md`.
 
