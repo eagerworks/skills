@@ -154,6 +154,43 @@
         "Reports pre-commit and pre-push timings against the 9 s budget",
         "Tests a blocked commit, a partly staged file, and a blocked push, and does not document --no-verify as a workaround"
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "Audit our CI. The integration test job has been green on every master run for three weeks, and one concurrency test in it is known to be flaky.",
+      "expected_output": "Reads the logs of successful integration runs (with ANSI stripped) and finds the runner's failure summary in green jobs, reports it as the first honesty finding with when it started and which tests fail every run vs some runs, and does not treat the job's timings as trustworthy until it fails on a failing test. Treats the flaky concurrency test as a possible real race to investigate, not something to retry or skip.",
+      "files": [],
+      "expectations": [
+        "Reads logs of successful test jobs, not only failed ones, and strips ANSI colors before grepping",
+        "Reports a green job with failing tests as a top honesty finding with its start date",
+        "Does not propose retries, skips, or quarantine for the flaky concurrency test",
+        "Lists making the job a required check under the human/settings list instead of changing it"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Do the item that makes the integration job fail when tests fail. A dependency's exit hook calls process.exit(0); three tests fail on every run once that's fixed, and the concurrency test fails sometimes.",
+      "expected_output": "Fixes the exit code at the source (upgrade or replace the dependency), proves a planted failing test and an unstartable DB both exit non-zero through the CI command, checks the docs for each of the three failing tests and updates out-of-date fixtures/assertions without deleting or skipping any, stress-tests the concurrent code against the real DB and, if it races, fixes the code in a separate PR merged first with deterministic unit tests and a looping race test. Lists making the job required for the human.",
+      "files": [],
+      "expectations": [
+        "Fixes the exit code at its cause, not by grepping output or wrapping the command",
+        "Proves non-zero exit with a planted failing test and with a broken DB through the exact CI command",
+        "Does not delete or skip any of the newly red tests; decides test vs code from the repo docs",
+        "Stress-tests the race against the real database and fixes the code if it races, in its own PR landed first",
+        "Adds deterministic tests for the race fix instead of relying only on the timing-dependent test",
+        "Does not change required checks itself; lists it for a human"
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "Do item 8: switch the install from pnpm to bun. node_modules is already cached on the lockfile hash and install is skipped on an exact hit.",
+      "expected_output": "Measures how often install actually runs (cache miss rate) and the install-time difference on the same lockfile, checks bun pm untrusted for blocked install scripts the repo needs, and weighs the saving as difference × miss rate. If the saving is around a second per run, reports the item as measured but not worth it yet, with the numbers, rather than switching or silently dropping it.",
+      "files": [],
+      "expectations": [
+        "Computes the saving as install-time difference times the miss rate",
+        "Checks which dependency install scripts bun blocks and that resolved versions match",
+        "Records a measured not-worth-it result in the report instead of opening a PR anyway"
+      ]
     }
   ]
 }
