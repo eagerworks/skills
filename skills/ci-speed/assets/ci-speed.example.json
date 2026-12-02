@@ -1,0 +1,24 @@
+{
+  "reportPath": "docs/ci-speed-audit.md",
+  "runsToAnalyze": 150,
+  "requiredOnly": true,
+  "budgets": {
+    "prP50": 60,
+    "prP95": 120,
+    "waiting": 5,
+    "setup": 15,
+    "slowestJob": 35,
+    "lint": 1,
+    "format": 1,
+    "typecheck": 5,
+    "testShard": 30,
+    "localHooks": 9,
+    "splitTestFileOver": 20
+  },
+  "tools": {
+    "keep": []
+  },
+  "selection": { "enabled": true },
+  "runCommands": true,
+  "testFailureLogPath": "docs/ci-speed/test-failure-log.md"
+}

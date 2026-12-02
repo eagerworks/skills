@@ -2,6 +2,10 @@
 
 A repository-level history of this collection: when each skill was added and when it had a notable release. Each skill also carries its own `skills/<name>/CHANGELOG.md` with full per-version detail (including `Config` notes for anything a consuming repo needs to change) — this file links out to those rather than duplicating them.
 
+## 2026-11-30
+
+- **ci-speed** added (`v1.0.0`) — audits GitHub Actions CI from real run history (waiting / setup / running at p50 and p95), plans fixes biggest bucket first under three rules that outrank speed, and on request ships each item as its own PR with before/after numbers. See [`skills/ci-speed/CHANGELOG.md`](skills/ci-speed/CHANGELOG.md).
+
 ## 2026-09-12
 
 - **loop-engineering-audit** → `v1.1.0` — new parallel-session readiness dimension, plus advisory automation-map and up-to-five loop recommendations. See [`skills/loop-engineering-audit/CHANGELOG.md`](skills/loop-engineering-audit/CHANGELOG.md).

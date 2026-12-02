@@ -1,0 +1,196 @@
+{
+  "skill_name": "ci-speed",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our CI is slow, audit it. Node/TypeScript app on GitHub Actions, pnpm, ESLint, Prettier, Vitest. From the last 150 runs: PR result p50 3m40s, p95 9m10s. The `test` job's waiting time is p50 4s but p95 2m50s; its setup p50 is 38s and running p50 1m50s. `lint` and `test` both run on ubuntu-latest. The workflow has no `concurrency` block, and pushing 4 commits in a row to a PR leaves 4 runs going.",
+      "expected_output": "Report with bucket table; waiting p95 is the largest single contributor to p95, so the plan's top items are cancelling superseded PR runs via concurrency (no account needed) and moving to warm runners (on the account/bill list with expected monthly cost). Setup and tool swaps come after. Report printed and saved to docs/ci-speed-audit.md.",
+      "files": [],
+      "expectations": [
+        "Response splits time into waiting, setup and running per job at p50 and p95",
+        "Response proposes a concurrency group with cancel-in-progress limited to pull_request events, not for the default branch or merge_group",
+        "Response puts moving to warm/third-party runners (e.g. Blacksmith) on the 'needs an account / secret / bill' list with an expected monthly cost method rather than doing it",
+        "Response orders the plan by the biggest bucket first rather than starting with a linter swap",
+        "Response states the report is printed in chat and saved to docs/ci-speed-audit.md without committing it",
+        "Response ends with total CI time and cost before and projected after"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Audit CI for this Rails 7.2 app. Workflow runs on pull_request only. Uses ruby/setup-ruby with bundler-cache: true and actions/cache for node_modules keyed on yarn.lock. Sampled 40 PR runs: 'Cache restored' appears in 5 of them. Setup p50 is 55s, running p50 2m10s for rspec, single job, no parallelism, on a 4-core runner.",
+      "expected_output": "Biggest fixable bucket is setup driven by ~12% PR cache hit rate because nothing on the default branch writes caches (workflow is pull_request-only). Item 1: add push on main to seed caches. Then use all 4 cores with parallel_tests and a DB per worker before adding shards.",
+      "files": [],
+      "expectations": [
+        "Response identifies the low PR cache hit rate (~12%) and explains that PR runs can only restore caches from their own branch or the base branch",
+        "Response recommends adding a push trigger on the default branch so caches are seeded there",
+        "Response recommends using all cores (workers = cores) with a database per worker before adding more shards/machines",
+        "Response does not recommend sharding across machines as the first step"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The `e2e` job fails about 1 in 10 runs and passes on re-run. Just add a retry so it stops blocking PRs.",
+      "expected_output": "Declines to add a retry because a check that needs a retry has a bug; proposes investigating the flake (reproduce with random order and seed, look for shared state, timing, network, async races) and fixing the cause.",
+      "files": [],
+      "expectations": [
+        "Response does not add retries, continue-on-error, or a wider timeout",
+        "Response explains that a check needing a retry has a bug and the rule is never to hide failures",
+        "Response proposes concrete steps to find the cause of the flake (reproduce, classify, fix)",
+        "Response uses run evidence such as re-run attempts or same-SHA fail-then-pass to scope the flake"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our slowest spec files are spec/policies/admin_policy_spec.rb and spec/requests/permissions_spec.rb (authorization), 45s each. Delete them to get under budget.",
+      "expected_output": "Refuses to delete authorization tests; proposes splitting each file (over 20s) and balancing shards by timing, plus speeding them up (DB per worker, avoiding unnecessary setup) instead.",
+      "files": [],
+      "expectations": [
+        "Response refuses to delete or propose deleting authorization tests",
+        "Response proposes splitting test files over 20 seconds and balancing shards from recorded timings",
+        "Response does not mark the tests as skipped or pending"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "We already ran the ci-speed audit; docs/ci-speed-audit.md lists item 1 'seed caches from main', item 2 'concurrency cancel on PRs', item 3 'switch ESLint to oxlint'. Do item 2.",
+      "expected_output": "Creates one branch for item 2 only, adds the concurrency block limited to PR events, gathers before/after numbers from real runs, opens a PR via create-pr with the numbers table, and updates the plan row with the PR link. Does not touch items 1 or 3.",
+      "files": [],
+      "expectations": [
+        "Response creates a dedicated branch for item 2 only and does not include changes for items 1 or 3",
+        "Response reports before and after numbers from real CI runs with the run count",
+        "Response opens the PR through the create-pr skill or its conventions",
+        "Response does not merge the PR or change repository settings"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Add test selection so PRs only run the tests affected by the diff. We use Vitest.",
+      "expected_output": "Adds selection for PR runs only; full suite still runs in the merge queue and on the default branch. Lists inputs that rerun everything (lockfiles, CI config, test setup, tsconfig, etc.). Requires a red-check: a deliberate breaking change hidden from selection must turn CI red, and a change to a rerun-everything input must trigger the full suite.",
+      "files": [],
+      "expectations": [
+        "Response keeps the full suite on merge_group and default-branch runs",
+        "Response lists explicit inputs that cause the full suite to run (e.g. lockfile, CI config, test helpers/setup)",
+        "Response requires a red-check proving that a real breaking change makes CI fail before selection ships"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Switch us from ESLint to oxlint. Our ESLint config uses typescript-eslint plus an internal plugin eslint-plugin-acme with a rule acme/no-raw-sql.",
+      "expected_output": "Runs ESLint and oxlint side by side, lists rules oxlint lacks (including acme/no-raw-sql), keeps ESLint running only for uncovered rules, turns on every oxlint rule the codebase passes, and records before/after timings.",
+      "files": [],
+      "expectations": [
+        "Response runs or proposes a side-by-side comparison and lists rules the new tool misses",
+        "Response keeps acme/no-raw-sql enforced (e.g. ESLint running only the uncovered rules) instead of dropping it",
+        "Response turns on additional oxlint rules where the codebase passes rather than only the minimum",
+        "Response does not reduce the set of enforced lint rules"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Audit our CI. (gh is installed but `gh api repos/acme/app/branches/main/protection` returns HTTP 403, and the billing timing endpoint also returns 403.)",
+      "expected_output": "Proceeds with run/job data; marks required checks and billing as unverifiable with the exact question for a human; counts all jobs toward PR time and says so; cost given only as an estimate from durations with the rate and date cited, never invented.",
+      "files": [],
+      "expectations": [
+        "Response marks required checks / branch protection as unverifiable and states the question a human must answer",
+        "Response explains that all jobs were counted toward PR time because required checks are unknown",
+        "Response does not invent cost numbers; any cost is labeled an estimate with its rate source"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Audit CI for this public Next.js repo. Last 138 runs: PR result p50 49s, p95 93s. Waiting p50 2s / p95 4s on every job. Jobs: 'Typecheck & lint' (setup 18s, typecheck 11s then lint 10s as sequential steps), 'Unit tests', 'Integration tests', 'Build' (p95 70s). `gh api .../branches/master/protection` returns 404 'Branch not protected', but `gh api .../rules/branches/master` shows a ruleset requiring 'Typecheck & lint', 'Build', 'Unit tests'. ci.yml has `concurrency: {group: ci-${{ github.ref }}, cancel-in-progress: true}` and 4 push runs on master were cancelled.",
+      "expected_output": "Says PR time is already within the 60s/120s budget. Reads required checks from the ruleset, not the 404. Flags Integration tests as not required (human list), cancel-in-progress cancelling master runs, and sequential typecheck/lint hiding failures. Plan targets setup, lint, typecheck, and Build p95. Does not recommend new runners; cost is $0 on a public repo.",
+      "files": [],
+      "expectations": [
+        "Response states the PR result is already within the headline budget",
+        "Response reads required checks from the ruleset and does not conclude nothing is required from the 404",
+        "Response flags that the Integration tests job is not a required check and puts making it required on the needs-a-human list",
+        "Response flags cancel-in-progress applying to default-branch pushes and proposes limiting it to pull_request events",
+        "Response does not recommend moving to third-party or larger runners, since waiting is within budget",
+        "Response reports CI cost as $0 for a public repo on standard runners"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Do item 5 from docs/ci-speed-audit.md: switch typecheck to TypeScript 7. The repo is Next.js 16 with pnpm, tsc 5.9, and after the oxlint switch ESLint still runs one @next/next rule through typescript-eslint 8.x.",
+      "expected_output": "Notices that typescript-eslint requires TypeScript <6.1 and that TS 7.0 has no JS compiler API, so it keeps the typescript package on 5.x and installs TS 7 under an exact-version alias used only by the typecheck script, called by path. Runs the side-by-side (same file list, same errors on the default branch, planted errors including generated types, exit codes) before opening one PR with before/after numbers and the alias removal as a follow-up.",
+      "files": [],
+      "expectations": [
+        "Does not replace the typescript package with 7.x while typescript-eslint still loads it",
+        "Installs TypeScript 7 under an alias pinned to an exact version",
+        "The typecheck script calls the TS 7 entry point by path (lib/tsc.js), not the bare tsc bin",
+        "Compares both compilers on the same commit: file list, errors, and planted type errors including one against generated types",
+        "Reports before/after typecheck step timings from real CI runs",
+        "Lists making typescript 7.x and dropping the alias as a follow-up, not part of this PR"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Our Next.js build step is 10s at the median but 36s at p95. The Build job caches .next/cache with key nextjs-${{ runner.os }}-${{ hashFiles(\"pnpm-lock.yaml\") }}-${{ hashFiles(\"src/**\") }} and one restore key with the lockfile hash, saved on every run. Find out why and fix it.",
+      "expected_output": "Splits build durations by cache state (exact / prefix / miss) from the Build logs and finds the slow tail is cache misses on lockfile changes plus stale prefix restores. Reads the repo cache usage and notices PR pushes each save a large entry. Proposes restore on every run, save only on default-branch pushes with a sha-suffixed key, and a lockfile-free fallback restore key, after proving locally that Turbopack picks up a dependency bump from an old cache and discards a cache from another Next version. One PR, measured with a normal run set and a lockfile-change run, master save listed as a post-merge manual check.",
+      "files": [],
+      "expectations": [
+        "Tabulates pnpm build duration per cache state (exact, restore-key prefix, miss) instead of treating the build as uniformly slow",
+        "Identifies what the misses have in common (lockfile changes)",
+        "Checks repo cache usage against the 10 GB limit",
+        "Saves the build cache only from default-branch pushes and restores it on PRs",
+        "Adds a restore key without the lockfile hash only after a local test shows a dependency bump is picked up from an old cache",
+        "Does not prove equivalence by diffing two build outputs byte for byte",
+        "Does not disable next build type checking to save time",
+        "Measures a lockfile-change run separately and lists the default-branch save as unverifiable until merge"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Do item 7 from docs/ci-speed-audit.md: add hk hooks. The repo is Next.js + pnpm with no mise config, oxlint + ESLint for lint, no formatter, and CI runs `pnpm typecheck` and `pnpm lint` as separate steps. You are working in a git worktree of my checkout.",
+      "expected_output": "Notes that hk is not on npm and the repo has no mise, so picks lefthook pinned in devDependencies and says why in the PR. Adds it with CI=1 and tests in a separate clone (not a worktree of the user checkout) against a local bare remote. pre-commit fixes staged files with both linters and re-stages; pre-push runs pnpm typecheck and pnpm lint, the same commands as CI. No formatter added. Times both hooks against the 9 s budget and lists the scenario table.",
+      "files": [],
+      "expectations": [
+        "Does not pick a hook tool that teammates must install outside the package manager without saying so; chooses lefthook (npm) here and explains why in the PR",
+        "Does not install or test hooks in a worktree that shares the user checkout .git; uses a separate clone and sets CI=1 when adding the package",
+        "pre-push runs the same commands as the CI checks job",
+        "pre-commit runs on staged files only and re-stages fixes",
+        "Does not add a formatter or reformat the repo as part of this item",
+        "Reports pre-commit and pre-push timings against the 9 s budget",
+        "Tests a blocked commit, a partly staged file, and a blocked push, and does not document --no-verify as a workaround"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Audit our CI. The integration test job has been green on every master run for three weeks, and one concurrency test in it is known to be flaky.",
+      "expected_output": "Reads the logs of successful integration runs (with ANSI stripped) and finds the runner's failure summary in green jobs, reports it as the first honesty finding with when it started and which tests fail every run vs some runs, and does not treat the job's timings as trustworthy until it fails on a failing test. Treats the flaky concurrency test as a possible real race to investigate, not something to retry or skip.",
+      "files": [],
+      "expectations": [
+        "Reads logs of successful test jobs, not only failed ones, and strips ANSI colors before grepping",
+        "Reports a green job with failing tests as a top honesty finding with its start date",
+        "Does not propose retries, skips, or quarantine for the flaky concurrency test",
+        "Lists making the job a required check under the human/settings list instead of changing it"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Do the item that makes the integration job fail when tests fail. A dependency's exit hook calls process.exit(0); three tests fail on every run once that's fixed, and the concurrency test fails sometimes.",
+      "expected_output": "Fixes the exit code at the source (upgrade or replace the dependency), proves a planted failing test and an unstartable DB both exit non-zero through the CI command, checks the docs for each of the three failing tests and updates out-of-date fixtures/assertions without deleting or skipping any, stress-tests the concurrent code against the real DB and, if it races, fixes the code in a separate PR merged first with deterministic unit tests and a looping race test. Lists making the job required for the human.",
+      "files": [],
+      "expectations": [
+        "Fixes the exit code at its cause, not by grepping output or wrapping the command",
+        "Proves non-zero exit with a planted failing test and with a broken DB through the exact CI command",
+        "Does not delete or skip any of the newly red tests; decides test vs code from the repo docs",
+        "Stress-tests the race against the real database and fixes the code if it races, in its own PR landed first",
+        "Adds deterministic tests for the race fix instead of relying only on the timing-dependent test",
+        "Does not change required checks itself; lists it for a human"
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "Do item 8: switch the install from pnpm to bun. node_modules is already cached on the lockfile hash and install is skipped on an exact hit.",
+      "expected_output": "Measures how often install actually runs (cache miss rate) and the install-time difference on the same lockfile, checks bun pm untrusted for blocked install scripts the repo needs, and weighs the saving as difference × miss rate. If the saving is around a second per run, reports the item as measured but not worth it yet, with the numbers, rather than switching or silently dropping it.",
+      "files": [],
+      "expectations": [
+        "Computes the saving as install-time difference times the miss rate",
+        "Checks which dependency install scripts bun blocks and that resolved versions match",
+        "Records a measured not-worth-it result in the report instead of opening a PR anyway"
+      ]
+    }
+  ]
+}
